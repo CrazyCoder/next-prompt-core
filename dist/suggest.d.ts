@@ -39,8 +39,8 @@ export declare function buildSuggestionPrompt(messages: readonly Message[], maxC
  */
 export declare function isEmptyReply(output: string): boolean;
 /**
- * Whether two suggestions are the same text but for case, spacing and a final
- * full stop. Rewordings are left to the prompt.
+ * Whether two suggestions are the same text but for case, spacing and
+ * sentence-final punctuation. Rewordings are left to the prompt.
  */
 export declare function isEcho(later: string, earlier: string): boolean;
 /**

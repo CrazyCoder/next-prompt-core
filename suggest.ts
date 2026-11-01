@@ -210,12 +210,12 @@ function cleanSuggestion(value: unknown): string | undefined {
 }
 
 /**
- * Whether two suggestions are the same text but for case, spacing and a final
- * full stop. Rewordings are left to the prompt.
+ * Whether two suggestions are the same text but for case, spacing and
+ * sentence-final punctuation. Rewordings are left to the prompt.
  */
 export function isEcho(later: string, earlier: string): boolean {
 	// Only sentence-final punctuation is ignored: "use C++" is not "use C".
-	const plain = (text: string) => text.toLowerCase().replace(/[.!?…]+$/u, "").replace(/\s+/g, " ").trim();
+	const plain = (text: string) => text.toLowerCase().replace(/[.!?…。！？]+$/u, "").replace(/\s+/g, " ").trim();
 	return plain(later) === plain(earlier);
 }
 

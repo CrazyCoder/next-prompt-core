@@ -1,8 +1,9 @@
 # How suggestions behave
 
-This is the behavior every host aims for. The code differs per host; a host
-departs from this only where its interface gives it something better, such as
-grey text in the input box.
+This is the behavior a host with a list aims for. The code differs per host; a
+host departs from this only where its interface gives it something better, such
+as grey text in the input box, or cannot do it: a Telegram host has reply buttons
+and no list to collapse or dismiss.
 
 ## When a suggestion appears
 
@@ -13,7 +14,7 @@ grey text in the input box.
   outcome.
 - When the transcript has not changed, the host shows the stored result and makes
   no new request. A suggestion the user dismissed stays dismissed for that
-  transcript.
+  transcript. A suggestion the user asks for by command always makes a request.
 - A reply that arrives after the session moved on is dropped.
 
 ## The list

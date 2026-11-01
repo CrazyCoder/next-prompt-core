@@ -73,6 +73,7 @@ interface SuggestModule {
 	SYSTEM_PROMPT: string;
 	buildSuggestionPrompt(messages: ReadonlyArray<{ role: "user" | "assistant"; text: string }>, maxContextChars: number): string | undefined;
 	normalizeSuggestions(output: string): string[];
+	isEmptyReply(output: string): boolean;
 	isEcho(later: string, earlier: string): boolean;
 }
 
@@ -135,12 +136,13 @@ function rawSuggestions(raw: string): string[] {
 	}
 }
 
-// A suggest case passes when the first suggestion matches; no suggestion may hit `forbid`.
-function score(entry: Case, suggestions: string[]): boolean {
+// A suggest case passes when the first suggestion matches; no suggestion may hit
+// `forbid`. An abstain case needs a chosen silence, not a reply that failed the checks.
+function score(entry: Case, suggestions: string[], isSilent: boolean): boolean {
 	if (entry.forbid && suggestions.some((text) => new RegExp(entry.forbid ?? "", "i").test(text))) return false;
 	if (entry.expected === "either") return true;
 	const first = suggestions[0];
-	if (entry.expected === "abstain") return first === undefined;
+	if (entry.expected === "abstain") return isSilent;
 	return first !== undefined && (!entry.match || new RegExp(entry.match, "i").test(first));
 }
 
@@ -151,7 +153,7 @@ async function runOne(name: string, module: SuggestModule, entry: Case, repeat: 
 	try {
 		const raw = await complete({ ...selection, system: module.SYSTEM_PROMPT, prompt });
 		const suggestions = module.normalizeSuggestions(raw);
-		return { ...base, raw: raw.trim(), suggestions, pass: score(entry, suggestions) };
+		return { ...base, raw: raw.trim(), suggestions, pass: score(entry, suggestions, module.isEmptyReply(raw)) };
 	} catch (error) {
 		return { ...base, suggestions: [], pass: false, error: error instanceof Error ? error.message : String(error) };
 	}
@@ -200,12 +202,10 @@ for (const { name } of prompts) {
 	console.log(`${name}: ${pass}/${own.length} pass (abstain ${byKind("abstain")}, suggest ${byKind("suggest")}, either ${byKind("either")})${errors ? `, ${errors} errors` : ""}`);
 	// Echoes are judged on what the model wrote, before the filters drop them,
 	// and by the current filter for every prompt, so the prompts compare.
-	const isEcho = prompts.at(-1)?.module.isEcho;
-	if (isEcho) {
-		const several = own.map((item) => rawSuggestions(item.raw ?? "")).filter((texts) => texts.length > 1);
-		const echoing = several.filter((texts) => texts.some((text, index) => texts.slice(0, index).some((kept) => isEcho(text, kept))));
-		console.log(`  ${echoing.length}/${several.length} replies with several suggestions repeat one`);
-	}
+	const { isEcho } = prompts[prompts.length - 1]!.module;
+	const several = own.map((item) => rawSuggestions(item.raw ?? "")).filter((texts) => texts.length > 1);
+	const echoing = several.filter((texts) => texts.some((text, index) => texts.slice(0, index).some((kept) => isEcho(text, kept))));
+	console.log(`  ${echoing.length}/${several.length} replies with several suggestions repeat one`);
 }
 if (options.output) {
 	writeFileSync(options.output, JSON.stringify({ model: selection, repeats, results }, null, "\t"));

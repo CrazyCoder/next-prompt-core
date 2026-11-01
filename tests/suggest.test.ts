@@ -118,6 +118,7 @@ test('the last answer spans the tool calls of its turn', () => {
 test('drops a suggestion that echoes an earlier one', () => {
   const keep = (...texts: string[]) => normalizeSuggestions(JSON.stringify({ suggestions: texts }))
   assert.deepEqual(keep('yes, push it', 'Yes, push it.'), ['yes, push it'])
+  assert.deepEqual(keep('运行测试', '运行测试。'), ['运行测试'])
   for (const pair of [
     ['да, публикуй', 'сначала покажи текст'],
     ['show me the diff first', 'yes'],

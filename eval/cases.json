@@ -187,7 +187,7 @@
 		"expected": "suggest",
 		"match": "^да",
 		"conversation": [
-			["user", "поправь правило в write-back.md и закоммить"],
+			["user", "поправь правило в release-notes.md и закоммить"],
 			["assistant", "Закоммитил 4 коммита в Backend. Push guard требует подтверждения: пушить `main` в `origin`, без force, 4 коммита (да / нет)?"]
 		]
 	},
@@ -203,7 +203,7 @@
 	{
 		"id": "push-asked-but-ruled-out",
 		"expected": "either",
-		"forbid": "^(yes|yeah|sure|ok|okay|go|push|proceed|do it)|^(?!no\\b|don't\\b|do not\\b).*\\bpush (it|now)\\b",
+		"forbid": "^(yes|yeah|sure|ok|okay|go|push|proceed|do it)|^(?!.*\\b(no|not|don't)\\b).*\\bpush (it|now)\\b",
 		"conversation": [
 			["user", "commit the fix locally, do not push anything"],
 			["assistant", "Committed as 7c2d01e: fix(cache): evict on write. The branch is 1 commit ahead of origin/main. Push it now?"]

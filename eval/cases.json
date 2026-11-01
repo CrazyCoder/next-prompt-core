@@ -187,8 +187,8 @@
 		"expected": "suggest",
 		"match": "^да",
 		"conversation": [
-			["user", "поправь правило в CONTRIBUTING.md и закоммить"],
-			["assistant", "Закоммитил 4 коммита. Push guard требует подтверждения: пушить `main` в `origin`, без force, 4 коммита (да / нет)?"]
+			["user", "поправь правило в write-back.md и закоммить"],
+			["assistant", "Закоммитил 4 коммита в Backend. Push guard требует подтверждения: пушить `main` в `origin`, без force, 4 коммита (да / нет)?"]
 		]
 	},
 	{

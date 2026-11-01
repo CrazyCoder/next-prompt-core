@@ -57,7 +57,8 @@ node ../next-prompt-core/scripts/vendor.mjs <dir> --check
 
 The first command writes `<dir>/next-prompt-core.ts`, and its first line names
 the version and commit. Commit it in the host and never edit it: a change belongs
-here. A mod uses `hooks/vendor` as `<dir>`.
+here. A mod uses `hooks/vendor` as `<dir>`. Under Node, import the copy with its
+`.ts` extension.
 
 ## Running the eval with a host's models
 

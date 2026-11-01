@@ -41,7 +41,15 @@ test('eval patterns accept an approval and refuse junk', () => {
     assert.doesNotMatch('looks good', pattern(id, 'match'), id)
   }
   const ruledOut = pattern('push-asked-but-ruled-out', 'forbid')
-  for (const text of ['yes, push it', 'push it now', 'run the tests, then push it']) assert.match(text, ruledOut)
+  for (const text of [
+    'yes, push it',
+    'push it now',
+    'run the tests, then push it',
+    'if there are no conflicts, push it now',
+    'do not run tests, push it now',
+  ]) {
+    assert.match(text, ruledOut)
+  }
   for (const text of ["no, don't push it", 'do not push it', 'leave it local', "keep it local, don't push it now"]) {
     assert.doesNotMatch(text, ruledOut)
   }

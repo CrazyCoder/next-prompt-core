@@ -9,7 +9,7 @@ Hosts: a Claude Code mod, a Telegram relay and
 [bb-plugin-next-prompt](https://github.com/CrazyCoder/bb-plugin-next-prompt).
 
 ```ts
-import { SYSTEM_PROMPT, SUGGESTION_DEFAULTS, buildSuggestionPrompt, normalizeSuggestions } from "./vendor/next-prompt-core";
+import { SYSTEM_PROMPT, SUGGESTION_DEFAULTS, buildSuggestionPrompt, normalizeSuggestions } from "./vendor/next-prompt-core.ts";
 
 const prompt = buildSuggestionPrompt(messages, SUGGESTION_DEFAULTS.maxContextChars);
 if (prompt) {

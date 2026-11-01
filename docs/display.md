@@ -20,8 +20,9 @@ grey text in the input box.
 
 - Up to three suggestions, best first, numbered from 1.
 - The best suggestion looks primary, the others secondary.
-- Collapsed, the list takes one row: every suggestion that fits, and at least the
-  best one. Where the width is unknown it shows only the best one.
+- Collapsed, the list aims for one row: every suggestion that fits, and at least
+  the best one. The fit can be an estimate, and it leans to showing more: a row
+  that wraps hides nothing. Where the width is unknown it shows only the best one.
 - When some do not fit, a toggle expands the list to all of them, wrapping. Its
   state is remembered across sessions. When all fit, there is no toggle.
 - A dismiss control is always there.
@@ -41,5 +42,5 @@ A submitted prompt, a new turn, a pick and a dismiss all take the list down.
 ## Grey text
 
 Where the host can draw grey text in the input box, the best suggestion can go
-there. The host decides which key accepts it. In a Claude Code terminal, Tab takes
-it and no list is drawn.
+there. The host decides which key accepts it. By default, a Claude Code terminal
+shows grey text instead of the list, and Tab takes it.

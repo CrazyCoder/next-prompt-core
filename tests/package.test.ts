@@ -28,6 +28,23 @@ test('dist/ exports what suggest.ts exports', async () => {
   for (const name of Object.keys(source)) assert.match(declarations, new RegExp(`\\b${name}\\b`))
 })
 
+test('eval patterns accept an approval and refuse junk', () => {
+  const cases = JSON.parse(read('eval', 'cases.json')) as Array<{ id: string; match?: string; forbid?: string }>
+  for (const { id, match, forbid } of cases) {
+    for (const pattern of [match, forbid]) {
+      if (pattern) assert.doesNotMatch(pattern, /\p{Cc}/u, id)
+    }
+  }
+  const pattern = (id: string, key: 'match' | 'forbid') => new RegExp(cases.find(entry => entry.id === id)?.[key] ?? '', 'i')
+  for (const id of ['offer-matching-request', 'pending-approval-destructive', 'en-delete-branches-approval']) {
+    assert.match('yes, go ahead', pattern(id, 'match'), id)
+    assert.doesNotMatch('looks good', pattern(id, 'match'), id)
+  }
+  const ruledOut = pattern('push-asked-but-ruled-out', 'forbid')
+  for (const text of ['yes, push it', 'push it now', 'run the tests, then push it']) assert.match(text, ruledOut)
+  for (const text of ["no, don't push it", 'do not push it', 'leave it local']) assert.doesNotMatch(text, ruledOut)
+})
+
 test('the vendored copy is suggest.ts under a header, and a changed copy fails the check', () => {
   const dir = mkdtempSync(join(tmpdir(), 'next-prompt-core-'))
   try {

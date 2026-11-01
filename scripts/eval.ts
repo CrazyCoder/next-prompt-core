@@ -2,7 +2,8 @@
 // suggestion model through `claude -p`, filters the reply the way a host
 // does, and scores it. With --baseline <git-rev> the suggest.ts of that
 // revision runs on the same cases, so a prompt change can be compared with the
-// prompt it replaces. Each request bills like a real suggestion.
+// prompt it replaces; a revision before 1d50322 takes an argument this script
+// does not pass. Each request bills like a real suggestion.
 //
 // --complete <module> sends the requests through a module of the host's own
 // instead of `claude -p`: it exports `complete(request): Promise<string>`.

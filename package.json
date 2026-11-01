@@ -1,0 +1,28 @@
+{
+  "name": "next-prompt-core",
+  "version": "0.1.0",
+  "description": "Host-independent logic of next-prompt suggestions: the prompt, the transcript excerpt, reply parsing and an eval.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Serge Baranov (https://github.com/CrazyCoder)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CrazyCoder/next-prompt-core.git"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/suggest.d.ts",
+      "default": "./dist/suggest.js"
+    }
+  },
+  "files": [
+    "dist",
+    "suggest.ts",
+    "docs"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "npx -y -p typescript@5 tsc --noEmit",
+    "eval": "node scripts/eval.ts"
+  }
+}

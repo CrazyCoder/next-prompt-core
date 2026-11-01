@@ -4,9 +4,12 @@
 // revision runs on the same cases, so a prompt change can be compared with the
 // prompt it replaces. Each request bills like a real suggestion.
 //
+// --complete <module> sends the requests through a module of the host's own
+// instead of `claude -p`: it exports `complete(request): Promise<string>`.
+//
 //   node scripts/eval.ts [--baseline <rev>] [--model <id>] [--reasoning <level>]
 //                        [--repeats <n>] [--cases <file>] [--output <file>]
-//                        [--concurrency <n>]
+//                        [--concurrency <n>] [--complete <module>]
 import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,12 +17,21 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
+import { SUGGESTION_DEFAULTS } from "../suggest.ts";
+
+interface Request {
+	model: string;
+	effort: string;
+	system: string;
+	prompt: string;
+}
+
 /**
  * One tool-less `claude -p` completion, the nearest the CLI gets to a Claude
  * Code mod's `$.model.complete` request: no tools, MCP servers, settings, slash commands
  * or session file.
  */
-function completeWithClaude(model: string, effort: string, system: string, prompt: string): Promise<string> {
+function completeWithClaude({ model, effort, system, prompt }: Request): Promise<string> {
 	const args = [
 		"-p",
 		"--model", model,
@@ -78,14 +90,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { values: options } = parseArgs({
 	options: {
 		baseline: { type: "string" },
-		model: { type: "string", default: "sonnet" },
-		reasoning: { type: "string", default: "low" },
+		model: { type: "string", default: SUGGESTION_DEFAULTS.model },
+		reasoning: { type: "string", default: SUGGESTION_DEFAULTS.effort },
 		repeats: { type: "string", default: "1" },
 		cases: { type: "string", default: join(root, "eval", "cases.json") },
 		output: { type: "string" },
 		concurrency: { type: "string", default: "4" },
+		complete: { type: "string" },
 	},
 });
+
+const complete: (request: Request) => Promise<string> = options.complete
+	? (await import(pathToFileURL(resolve(options.complete)).href)).complete
+	: completeWithClaude;
 
 const cases = JSON.parse(readFileSync(options.cases, "utf8")) as Case[];
 const repeats = Number(options.repeats);
@@ -128,10 +145,10 @@ function score(entry: Case, suggestions: string[]): boolean {
 
 async function runOne(name: string, module: SuggestModule, entry: Case, repeat: number): Promise<Result> {
 	const base = { prompt: name, id: entry.id, expected: entry.expected, repeat };
-	const prompt = module.buildSuggestionPrompt(messages(entry.conversation), 10_000);
+	const prompt = module.buildSuggestionPrompt(messages(entry.conversation), SUGGESTION_DEFAULTS.maxContextChars);
 	if (!prompt) return { ...base, suggestions: [], pass: false, error: "no prompt built" };
 	try {
-		const raw = await completeWithClaude(selection.model, selection.effort, module.SYSTEM_PROMPT, prompt);
+		const raw = await complete({ ...selection, system: module.SYSTEM_PROMPT, prompt });
 		const suggestions = module.normalizeSuggestions(raw);
 		return { ...base, raw: raw.trim(), suggestions, pass: score(entry, suggestions) };
 	} catch (error) {

@@ -59,7 +59,7 @@ interface Case {
 interface SuggestModule {
 	SYSTEM_PROMPT: string;
 	buildSuggestionPrompt(messages: ReadonlyArray<{ role: "user" | "assistant"; text: string }>, maxContextChars: number): string | undefined;
-	normalizeSuggestions(output: string, answer?: string): string[];
+	normalizeSuggestions(output: string): string[];
 	isEcho(later: string, earlier: string): boolean;
 }
 
@@ -132,8 +132,7 @@ async function runOne(name: string, module: SuggestModule, entry: Case, repeat: 
 	if (!prompt) return { ...base, suggestions: [], pass: false, error: "no prompt built" };
 	try {
 		const raw = await completeWithClaude(selection.model, selection.effort, module.SYSTEM_PROMPT, prompt);
-		const answer = [...entry.conversation].reverse().find(([role]) => role === "assistant")?.[1] ?? "";
-		const suggestions = module.normalizeSuggestions(raw, answer);
+		const suggestions = module.normalizeSuggestions(raw);
 		return { ...base, raw: raw.trim(), suggestions, pass: score(entry, suggestions) };
 	} catch (error) {
 		return { ...base, suggestions: [], pass: false, error: error instanceof Error ? error.message : String(error) };

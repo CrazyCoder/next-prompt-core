@@ -3,7 +3,6 @@
 // Code mod can hold a copy of it and a Node host can depend on it.
 
 const MAX_SUGGESTION_CHARS = 100;
-const MAX_SUGGESTION_WORDS = 12;
 export const MAX_SUGGESTIONS = 3;
 const MAX_ORIGINAL_REQUEST_CHARS = 2_500;
 const MAX_USER_TURN_CHARS = 2_500;
@@ -169,68 +168,11 @@ export function buildSuggestionPrompt(
 	return `Original user request:\n${truncateMiddle(firstUser.text, MAX_ORIGINAL_REQUEST_CHARS)}\n\nRecent conversation:\n${recent.join("\n\n")}`;
 }
 
-const ALLOWED_SINGLE_WORDS = new Set([
-	"yes", "yeah", "yep", "yea", "yup", "sure", "ok", "okay", "push", "commit",
-	"deploy", "stop", "continue", "check", "exit", "quit", "no",
-	"да", "нет", "ок", "давай", "продолжай", "стоп", "коммить", "пушь",
-]);
-
-// Quote pairs an answer names a reply in. Apostrophes must not touch a letter
-// outside them, so rock'n'roll quotes nothing; the other pairs may, as in
-// Chinese text, which has no spaces around “继续”.
-const QUOTE_PAIRS = ["«»", "“”", "„“", '""', "``"];
-const APOSTROPHES = "(?<![\\p{L}\\p{N}])'WORD'(?![\\p{L}\\p{N}])";
-
-/** Whether `answer` quotes `word` as a whole, the way an assistant names the reply it waits for. */
-function isQuotedIn(word: string, answer: string): boolean {
-	const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	const patterns = [...QUOTE_PAIRS.map(([open, close]) => `${open}WORD${close}`), APOSTROPHES];
-	return patterns.some((pattern) => new RegExp(pattern.replace("WORD", () => escaped), "iu").test(answer));
-}
-
-/**
- * Whether to drop a suggestion. A single word passes when it is a common reply,
- * a slash command, or a word the last answer quoted, in any language.
- */
-export function shouldFilterSuggestion(suggestion: string, answer = ""): boolean {
-	const lower = suggestion.toLowerCase();
-	const wordCount = suggestion.split(/\s+/).length;
-	const isSingleWordAllowed =
-		suggestion.startsWith("/") || ALLOWED_SINGLE_WORDS.has(lower) || isQuotedIn(suggestion, answer);
-	return (
-		lower === "done" ||
-		lower === "none" ||
-		lower === "none." ||
-		lower === "n/a" ||
-		lower === "nothing found" ||
-		lower === "nothing found." ||
-		lower.startsWith("nothing to suggest") ||
-		lower.startsWith("no suggestion") ||
-		/\bsilence is\b|\bstay(s|ing)? silent\b/.test(lower) ||
-		/^\W*silence\W*$/.test(lower) ||
-		/^\(.*\)$|^\[.*\]$/.test(suggestion) ||
-		lower.startsWith("api error:") ||
-		lower.startsWith("prompt is too long") ||
-		lower.startsWith("request timed out") ||
-		lower.startsWith("invalid api key") ||
-		lower.startsWith("not logged in") ||
-		/^\w+:\s/.test(suggestion) ||
-		(wordCount < 2 && !isSingleWordAllowed) ||
-		wordCount > MAX_SUGGESTION_WORDS ||
-		suggestion.length >= MAX_SUGGESTION_CHARS ||
-		/[.!?]\s+[A-Z]/.test(suggestion) ||
-		/[\n*]|\*\*/.test(suggestion) ||
-		/thanks|thank you|looks good|sounds good|that works|that worked|that's all|nice|great|perfect|makes sense|awesome|excellent/.test(lower) ||
-		/^(let me|i'll|i've|i'm|i can|i would|i think|i notice|here's|here is|here are|that's|this is|this will|you can|you should|you could|sure,|of course|certainly)/i.test(suggestion)
-	);
-}
-
 /**
  * The suggestion texts from a `{"suggestions": string[]}` reply, or a
- * `{"suggestion": string | null}` one, which a custom `prompt` option may
- * still ask for. A bare `[]` or `null` is no suggestion. A reply that is not
- * JSON is taken as one suggestion, for models that ignore the format;
- * undefined for one that starts like JSON but does not parse.
+ * `{"suggestion": string | null}` one, which a custom prompt may ask for. A
+ * bare `[]`, `null` or a blank reply is no suggestion; undefined for a reply
+ * that is not JSON.
  */
 function replyTexts(output: string): unknown[] | undefined {
 	const body = output
@@ -238,8 +180,7 @@ function replyTexts(output: string): unknown[] | undefined {
 		.replace(/^```(?:json|text|markdown)?\s*/i, "")
 		.replace(/\s*```$/i, "")
 		.trim();
-	if (/^(\[\s*\]|null)$/.test(body)) return [];
-	if (!body.startsWith("{")) return [body];
+	if (/^(\[\s*\]|null)?$/.test(body)) return [];
 	try {
 		const parsed = asRow(JSON.parse(body));
 		if (Array.isArray(parsed?.suggestions)) return parsed.suggestions;
@@ -251,67 +192,47 @@ function replyTexts(output: string): unknown[] | undefined {
 
 /**
  * Whether the model chose to suggest nothing: `[]`, `null` or a blank reply,
- * as opposed to suggestions the filters rejected or a malformed reply.
+ * as opposed to suggestions the checks rejected or a malformed reply.
  */
 export function isEmptyReply(output: string): boolean {
 	return replyTexts(output)?.every((value) => value === null || value === "") ?? false;
 }
 
-/** One suggestion, unquoted, or undefined when the filters reject it. */
-function cleanSuggestion(value: unknown, answer: string): string | undefined {
+/** One suggestion, unquoted, or undefined when it cannot fit one row. */
+function cleanSuggestion(value: unknown): string | undefined {
 	if (typeof value !== "string") return undefined;
 	const suggestion = value
 		.trim()
 		.replace(/^(["'`“«])([\s\S]+)(["'`”»])$/, "$2")
 		.trim();
-	if (!suggestion || shouldFilterSuggestion(suggestion, answer)) return undefined;
+	if (!suggestion || suggestion.length >= MAX_SUGGESTION_CHARS || /[\r\n]/.test(suggestion)) return undefined;
 	return suggestion;
 }
 
-// Words that say yes and nothing else. Words that may open a request instead,
-// such as "please" or "давай", are left out: "давай сначала посмотрим diff"
-// asks to look, not to go ahead.
-const YES_WORDS = new Set([
-	"yes", "yeah", "yea", "yep", "yup", "sure", "ok", "okay",
-	"да", "ок", "окей", "ага", "угу", "конечно",
-]);
-
-function wordsOf(text: string): string[] {
-	return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-}
-
 /**
- * Whether `later` gives the assistant the same answer as `earlier`: the same
- * text but for case and a final full stop, or a bare yes after a reply that opens with yes
- * ("да" after "да, публикуй", "ok" after "yes"). Rewordings of an action are
- * left to the prompt: word overlap cannot tell "publish it" from "do not
- * publish it".
+ * Whether two suggestions are the same text but for case, spacing and a final
+ * full stop. Rewordings are left to the prompt.
  */
 export function isEcho(later: string, earlier: string): boolean {
-	const words = wordsOf(later);
-	const earlierWords = wordsOf(earlier);
 	// Only sentence-final punctuation is ignored: "use C++" is not "use C".
 	const plain = (text: string) => text.toLowerCase().replace(/[.!?…]+$/u, "").replace(/\s+/g, " ").trim();
-	if (plain(later) === plain(earlier)) return true;
-	const isBareYes = words.length > 0 && words.every((word) => YES_WORDS.has(word));
-	return isBareYes && YES_WORDS.has(earlierWords[0] ?? "");
+	return plain(later) === plain(earlier);
 }
 
 /**
- * Read and filter raw model output: at most MAX_SUGGESTIONS distinct
- * suggestions, best first, none an echo of an earlier one; empty means "show
- * nothing". `answer` is the last assistant answer, whose quoted words may be
- * suggested alone.
+ * Read raw model output: at most MAX_SUGGESTIONS distinct suggestions, best
+ * first; empty means "show nothing". What to suggest is the prompt's business:
+ * the checks here are about form, in any language.
  */
-export function normalizeSuggestions(output: string, answer = ""): string[] {
-	return filterSuggestions(replyTexts(output) ?? [], answer);
+export function normalizeSuggestions(output: string): string[] {
+	return filterSuggestions(replyTexts(output) ?? []);
 }
 
 /** The same for values a host already took out of its own reply format. */
-export function filterSuggestions(values: readonly unknown[], answer = ""): string[] {
+export function filterSuggestions(values: readonly unknown[]): string[] {
 	const suggestions: string[] = [];
 	for (const value of values) {
-		const suggestion = cleanSuggestion(value, answer);
+		const suggestion = cleanSuggestion(value);
 		if (!suggestion) continue;
 		if (suggestions.some((kept) => isEcho(suggestion, kept))) continue;
 		suggestions.push(suggestion);

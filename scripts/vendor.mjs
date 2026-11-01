@@ -1,6 +1,5 @@
-// Copies suggest.ts into a Claude Code mod, which cannot install a package, as
-// <dir>/next-prompt-core.ts. With --check it reports whether that copy matches
-// this checkout, and exits 1 when it does not.
+// Copies suggest.ts into a host as <dir>/next-prompt-core.ts. With --check it
+// reports whether that copy matches this checkout, and exits 1 when it does not.
 //
 //   node scripts/vendor.mjs <dir> [--check]
 import { execFileSync } from "node:child_process";

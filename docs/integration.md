@@ -43,34 +43,26 @@ A custom prompt must still ask for JSON, either `{"suggestions": [...]}` or
 
 ## Installing
 
-### A Node host
+A host holds a generated copy of `suggest.ts`. A Claude Code mod has no other
+way: it runs with no Node and imports only its own files. A Node host uses the
+same copy, because a git dependency depends on the npm in use: npm 12 refuses git
+packages by default, and an `allow-scripts` setting can fail the install.
 
-```json
-{ "dependencies": { "next-prompt-core": "github:CrazyCoder/next-prompt-core#v0.1.0" } }
-```
-
-The package exports the committed `dist/`, so it needs no build step, and it has
-no dependencies. Node does not strip types under `node_modules`, which is why
-the package exports JavaScript.
-
-### A Claude Code mod
-
-A mod runs with no Node and imports only its own files, so it holds a copy. From
-a checkout of this repository at the tag:
+From the host's root, with a checkout of this repository at the tag beside it:
 
 ```bash
-node scripts/vendor.mjs <mod>/hooks/vendor
-node scripts/vendor.mjs <mod>/hooks/vendor --check
+node ../next-prompt-core/scripts/vendor.mjs <dir>
+node ../next-prompt-core/scripts/vendor.mjs <dir> --check
 ```
 
-The first command writes `next-prompt-core.ts`, and its first line names the
-version and commit. Commit it in the mod. Import it as `./vendor/next-prompt-core`
-and never edit it: a change belongs here.
+The first command writes `<dir>/next-prompt-core.ts`, and its first line names
+the version and commit. Commit it in the host and never edit it: a change belongs
+here. A mod uses `hooks/vendor` as `<dir>`.
 
 ## Running the eval with a host's models
 
-Run the eval from a checkout of this repository, not from `node_modules`, where
-Node will not run TypeScript. `--complete` takes a module of your own:
+Run the eval from a checkout of this repository. `--complete` takes a module of
+your own:
 
 ```ts
 export async function complete({ model, effort, system, prompt }) {
@@ -79,5 +71,5 @@ export async function complete({ model, effort, system, prompt }) {
 ```
 
 ```bash
-node scripts/eval.ts --complete ./your-backend.ts --model <id>
+node ../next-prompt-core/scripts/eval.ts --complete ./your-backend.ts --model <id>
 ```

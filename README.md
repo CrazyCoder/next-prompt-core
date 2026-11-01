@@ -9,7 +9,7 @@ Hosts: a Claude Code mod, a Telegram relay and
 [bb-plugin-next-prompt](https://github.com/CrazyCoder/bb-plugin-next-prompt).
 
 ```ts
-import { SYSTEM_PROMPT, SUGGESTION_DEFAULTS, buildSuggestionPrompt, normalizeSuggestions } from "next-prompt-core";
+import { SYSTEM_PROMPT, SUGGESTION_DEFAULTS, buildSuggestionPrompt, normalizeSuggestions } from "./vendor/next-prompt-core";
 
 const prompt = buildSuggestionPrompt(messages, SUGGESTION_DEFAULTS.maxContextChars);
 if (prompt) {
@@ -30,8 +30,9 @@ one row. It holds no word lists, so it behaves the same in every language. A bad
 suggestion costs little: it is a button nobody has to press. Fix one in the prompt
 and add an eval case.
 
-`suggest.ts` is one file with no imports and no Node APIs, because a Claude Code
-mod cannot install a package and holds a copy of it.
+`suggest.ts` is one file with no imports and no Node APIs, because every host
+holds a generated copy of it: a Claude Code mod cannot install a package, and a
+git dependency depends on the npm in use.
 
 ## Development
 
@@ -41,8 +42,8 @@ npm run typecheck
 npm run build
 ```
 
-`dist/` is committed so that a dependency on a git tag needs no build step. Run
-`npm run build` after changing `suggest.ts`; a test fails when `dist/` is behind.
+`dist/` is what the package exports. Run `npm run build` after changing
+`suggest.ts`; a test fails when `dist/` is behind.
 
 ```bash
 node scripts/eval.ts [--baseline <rev>] [--model <id>] [--repeats <n>] [--complete <module>]

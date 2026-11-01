@@ -1,6 +1,6 @@
 {
   "name": "next-prompt-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Host-independent logic of next-prompt suggestions: the prompt, the transcript excerpt, reply parsing and an eval.",
   "type": "module",

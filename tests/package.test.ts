@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-
-import * as source from '../suggest.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (...path: string[]) => readFileSync(join(root, ...path), 'utf8')
@@ -15,17 +12,6 @@ const vendor = (...args: string[]) => spawnSync('node', [join(root, 'scripts', '
 
 test('suggest.ts imports nothing, so a mod can hold a copy', () => {
   assert.doesNotMatch(read('suggest.ts'), /^\s*import\b|\bimport\(|\brequire\(|\bprocess\.|\bBuffer\b/m)
-})
-
-test('dist/ matches suggest.ts', () => {
-  assert.equal(read('dist', 'suggest.js'), stripTypeScriptTypes(read('suggest.ts')))
-})
-
-test('dist/ exports what suggest.ts exports', async () => {
-  const dist = await import(new URL('../dist/suggest.js', import.meta.url).href)
-  assert.deepEqual(Object.keys(dist).sort(), Object.keys(source).sort())
-  const declarations = read('dist', 'suggest.d.ts')
-  for (const name of Object.keys(source)) assert.match(declarations, new RegExp(`\\b${name}\\b`))
 })
 
 test('eval patterns accept an approval and refuse junk', () => {

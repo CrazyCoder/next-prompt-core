@@ -39,11 +39,7 @@ git dependency depends on the npm in use.
 ```bash
 npm test
 npm run typecheck
-npm run build
 ```
-
-`dist/` is what the package exports. Run `npm run build` after changing
-`suggest.ts`; a test fails when `dist/` is behind.
 
 ```bash
 node scripts/eval.ts [--baseline <rev>] [--model <id>] [--repeats <n>] [--complete <module>]

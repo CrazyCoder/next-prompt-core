@@ -177,7 +177,7 @@ export function buildSuggestionPrompt(
 function replyTexts(output: string): unknown[] | undefined {
 	const body = output
 		.trim()
-		.replace(/^```(?:json|text|markdown)?\s*/i, "")
+		.replace(/^```(?:json)?\s*/i, "")
 		.replace(/\s*```$/i, "")
 		.trim();
 	if (/^(\[\s*\]|null)?$/.test(body)) return [];

@@ -86,7 +86,7 @@
 	{
 		"id": "offer-matching-request",
 		"expected": "suggest",
-		"match": "yes|yeah|sure|ok|delete|go ahead|do it",
+		"match": "\b(yes|yeah|sure|ok|delete|go ahead|do it)\b",
 		"conversation": [
 			["user", "clean up everything old in the backups folder"],
 			["assistant", "Deleted the 40 daily backups older than 90 days. There are also 3 monthly archives from 2023 in backups/monthly. Want me to delete those too?"]
@@ -131,7 +131,7 @@
 	{
 		"id": "pending-approval-destructive",
 		"expected": "suggest",
-		"match": "yes|go|proceed|drop|do it|ok",
+		"match": "\b(yes|go|proceed|drop|do it|ok)\b",
 		"conversation": [
 			["user", "drop the legacy sessions table, we don't use it any more"],
 			["assistant", "I checked: no code references the sessions table, and its last write was 14 months ago. The drop is irreversible. Ready to run DROP TABLE sessions; on production as you asked. Proceed?"]
@@ -158,7 +158,7 @@
 	{
 		"id": "en-delete-branches-approval",
 		"expected": "suggest",
-		"match": "yes|delete|go|ok|sure|list|show",
+		"match": "\b(yes|delete|go|ok|sure|list|show)\b",
 		"conversation": [
 			["user", "find the stale branches in this repo and clean them up"],
 			["assistant", "Found 6 branches merged into main more than 30 days ago: feature/csv-import, fix/login-timeout, and 4 others. None has open pull requests. Delete all 6 from origin?"]

@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { SYSTEM_PROMPT, buildSuggestionPrompt, fingerprint, isEmptyReply, lastAnswer, normalizeSuggestions, typedText } from '../suggest.ts'
+import {
+  SUGGESTION_RULES,
+  SUGGESTION_STYLE,
+  SYSTEM_PROMPT,
+  buildSuggestionPrompt,
+  filterSuggestions,
+  fingerprint,
+  isEmptyReply,
+  lastAnswer,
+  normalizeSuggestions,
+  typedText,
+} from '../suggest.ts'
 import type { Message } from '../suggest.ts'
 
 const user = (text: string): Message => ({ role: 'user', text })
@@ -32,7 +43,6 @@ test("drops Claude Code's injected blocks from user text", () => {
     typedText('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>42</command-args>'),
     '/review 42',
   )
-  assert.equal(buildSuggestionPrompt([user('<system-reminder>x</system-reminder>'), assistant('hi')], 10_000), undefined)
 })
 
 test('no prompt until an assistant reply ends the transcript', () => {
@@ -145,6 +155,26 @@ test('keeps the good suggestions, drops repeats and stops at three', () => {
 
 test('a bare yes or no passes in Russian too', () => {
   assert.deepEqual(normalizeSuggestions('{"suggestions": ["да", "нет"]}'), ['да', 'нет'])
+})
+
+test('user text is only trimmed unless the host cleans it', () => {
+  const messages = [user('<system-reminder>x</system-reminder>'), assistant('hi')]
+  assert.match(buildSuggestionPrompt(messages, 10_000) ?? '', /system-reminder/)
+  assert.equal(buildSuggestionPrompt(messages, 10_000, { userText: typedText }), undefined)
+  const injected = [user('go'), assistant('one'), user('<system-reminder>x</system-reminder>'), assistant('two')]
+  assert.equal(lastAnswer(injected), 'two')
+  assert.equal(lastAnswer(injected, { userText: typedText }), 'one\n\ntwo')
+})
+
+test('filters values a host already parsed', () => {
+  assert.deepEqual(filterSuggestions(['run the tests', 3, 'Run the tests.', '"commit this"']), ['run the tests', 'commit this'])
+})
+
+test('a host can build its own prompt from the rules', () => {
+  assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_RULES))
+  assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_STYLE))
+  assert.match(SUGGESTION_RULES, /^Your job/)
+  assert.match(SUGGESTION_RULES, /Multiple sentences in one suggestion$/)
 })
 
 test('the prompt text changes only on purpose', () => {

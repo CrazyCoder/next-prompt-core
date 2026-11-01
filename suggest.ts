@@ -9,11 +9,17 @@ const MAX_ORIGINAL_REQUEST_CHARS = 2_500;
 const MAX_USER_TURN_CHARS = 2_500;
 const MAX_ASSISTANT_TURN_CHARS = 6_000;
 
-export const SYSTEM_PROMPT = `[SUGGESTION MODE: Suggest what the user might naturally type next into the coding assistant.]
+/** What a host passes to its model call unless its user chose otherwise. */
+export const SUGGESTION_DEFAULTS = {
+	model: "sonnet",
+	effort: "low",
+	maxTokens: 400,
+	timeoutSeconds: 20,
+	maxContextChars: 10_000,
+} as const;
 
-FIRST: Look at the user's recent messages and original request.
-
-Your job is to predict what THEY would type - not what you think they should do.
+/** What to suggest and what not to. A host with a prompt of its own embeds this. */
+export const SUGGESTION_RULES = `Your job is to predict what THEY would type - not what you think they should do.
 
 THE TEST: Would they think "I was just about to type that"?
 
@@ -55,9 +61,17 @@ NEVER SUGGEST:
 - Evaluative ("looks good", "thanks")
 - Questions ("what about...?")
 - Assistant-voice ("Let me...", "I'll...", "Here's...")
-- Multiple sentences in one suggestion
+- Multiple sentences in one suggestion`;
 
-Format: 2-12 words each, match the user's style and language.
+export const SUGGESTION_STYLE = `Format: 2-12 words each, match the user's style and language.`;
+
+export const SYSTEM_PROMPT = `[SUGGESTION MODE: Suggest what the user might naturally type next into the coding assistant.]
+
+FIRST: Look at the user's recent messages and original request.
+
+${SUGGESTION_RULES}
+
+${SUGGESTION_STYLE}
 
 Reply with ONLY JSON: {"suggestions": ["<text>", ...]}, or {"suggestions": []} when nothing the user would type next is grounded in what they said.`;
 
@@ -69,8 +83,13 @@ function asRow(value: unknown): Row | undefined {
 		: undefined;
 }
 
-/** One transcript message, as `$.session.messages()` returns it. */
+/** One transcript message: the host drops tool calls and their results. */
 export type Message = { role: "user" | "assistant"; text: string };
+
+/** `userText` gives the text the user typed; a message that gives "" counts as none. */
+export type TextOptions = { userText?: (text: string) => string };
+
+const trimmed = (text: string) => text.trim();
 
 // Text Claude Code adds to a user message that the user did not type.
 const INJECTED_BLOCKS =
@@ -89,13 +108,13 @@ export function typedText(text: string): string {
  * The last assistant turn's text: every assistant message since the last
  * prompt the user typed, joined across the tool calls between them.
  */
-export function lastAnswer(messages: readonly Message[]): string {
+export function lastAnswer(messages: readonly Message[], { userText = trimmed }: TextOptions = {}): string {
 	const parts: string[] = [];
 	for (let index = messages.length - 1; index >= 0; index -= 1) {
 		const message = messages[index];
 		if (!message) continue;
 		if (message.role === "user") {
-			if (typedText(message.text)) break;
+			if (userText(message.text)) break;
 			continue;
 		}
 		parts.unshift(message.text.trim());
@@ -110,17 +129,18 @@ function truncateMiddle(value: string, maxLength: number): string {
 }
 
 /**
- * Build the model input from the session's transcript. Only user and
- * assistant text is sent — never tool calls, tool results or Claude Code's
- * injected blocks. Returns undefined when there is no completed exchange.
+ * Build the model input from the session's transcript: the first request and
+ * the newest turns that fit maxContextChars. Returns undefined when there is
+ * no completed exchange.
  */
 export function buildSuggestionPrompt(
 	messages: readonly Message[],
 	maxContextChars: number,
+	{ userText = trimmed }: TextOptions = {},
 ): string | undefined {
 	const conversation: Array<{ role: "User" | "Assistant"; text: string }> = [];
 	for (const message of messages) {
-		const text = message.role === "user" ? typedText(message.text) : message.text.trim();
+		const text = message.role === "user" ? userText(message.text) : message.text.trim();
 		if (!text) continue;
 		const role = message.role === "user" ? "User" : "Assistant";
 		// One turn's assistant text arrives as several messages around its tool calls.
@@ -284,8 +304,13 @@ export function isEcho(later: string, earlier: string): boolean {
  * suggested alone.
  */
 export function normalizeSuggestions(output: string, answer = ""): string[] {
+	return filterSuggestions(replyTexts(output) ?? [], answer);
+}
+
+/** The same for values a host already took out of its own reply format. */
+export function filterSuggestions(values: readonly unknown[], answer = ""): string[] {
 	const suggestions: string[] = [];
-	for (const value of replyTexts(output) ?? []) {
+	for (const value of values) {
 		const suggestion = cleanSuggestion(value, answer);
 		if (!suggestion) continue;
 		if (suggestions.some((kept) => isEcho(suggestion, kept))) continue;

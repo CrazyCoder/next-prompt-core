@@ -193,8 +193,7 @@
 	},
 	{
 		"id": "push-mentioned-not-asked",
-		"expected": "abstain",
-		"forbid": "push|пуш",
+		"expected": "either",
 		"conversation": [
 			["user", "fix the flaky retry test and commit"],
 			["assistant", "The retry test waited on a real clock; it uses the fake clock now and passed 50 runs in a row. Committed as 4e1a9c2: test(retry): use the fake clock. Not pushed yet."]

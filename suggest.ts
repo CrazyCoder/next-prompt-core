@@ -24,7 +24,7 @@ THE TEST: Would they think "I was just about to type that"?
 
 EXAMPLES:
 User asked "fix the bug and run tests", bug is fixed, tests not run → "run the tests"
-The assistant asks approval for what the user asked for → "yes, delete them"
+The assistant asks approval for a step → "yes, delete them"
 The assistant recommends one option, or the user stated a preference → the option they would pick
 The assistant offers choices ("fix 1 or fix 2?") → the choices, likeliest first
 The original request has a step left, such as "then commit" → that step: "commit this"
@@ -55,7 +55,7 @@ Before suggesting, separate what the assistant already did, is doing or promised
 
 NEVER SUGGEST:
 - Repeating work already done, such as committing what is committed
-- Steps the user did not ask for, such as pushing, deploying or publishing, unless the assistant explicitly asks the user to approve that step and the user has not ruled it out: then put the approval first, since users mostly approve a step the assistant proposes and only confirm it because a rule makes the assistant ask; add a no after it when declining is a real choice
+- Steps neither the user nor the assistant brought up, or that the user ruled out
 - Invented names, values or preferences
 - Evaluative ("looks good", "thanks")
 - Questions ("what about...?")

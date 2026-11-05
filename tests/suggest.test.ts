@@ -178,13 +178,13 @@ test('a host can build its own prompt from the rules', () => {
 })
 
 test('the prompt text changes only on purpose', () => {
-  assert.equal(fingerprint(SYSTEM_PROMPT), 'cb4ffa37')
+  assert.equal(fingerprint(SYSTEM_PROMPT), '08e6ac52')
 })
 
-test('the prompt asks for JSON and suggests no push', () => {
+test('the prompt asks for JSON and has no rule about pushing', () => {
   assert.match(SYSTEM_PROMPT, /\{"suggestions": \[\]\}/)
   assert.match(SYSTEM_PROMPT, /up to 3 suggestions/)
-  assert.doesNotMatch(SYSTEM_PROMPT, /push it/i)
+  assert.doesNotMatch(SYSTEM_PROMPT, /push/i)
 })
 
 test('fingerprints differ with any part', () => {

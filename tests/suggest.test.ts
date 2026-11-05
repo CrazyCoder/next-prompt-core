@@ -86,6 +86,11 @@ test('a suggestion must fit one row', () => {
   assert.deepEqual(filterSuggestions(['one\ntwo', 'one\r\ntwo']), [])
 })
 
+test('a suggestion with no letter or digit is dropped', () => {
+  assert.deepEqual(normalizeSuggestions('{"suggestions": ["запушь в main", "[]"]}'), ['запушь в main'])
+  assert.deepEqual(filterSuggestions(['…', '{}', '-', 'ok', '2']), ['ok', '2'])
+})
+
 test('reads the JSON reply', () => {
   assert.deepEqual(normalizeSuggestions('{"suggestions": ["run the tests", "commit this"]}'), ['run the tests', 'commit this'])
   assert.deepEqual(normalizeSuggestions('```json\n{"suggestions": ["да, удали"]}\n```'), ['да, удали'])

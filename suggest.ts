@@ -205,7 +205,9 @@ function cleanSuggestion(value: unknown): string | undefined {
 		.trim()
 		.replace(/^(["'`“«])([\s\S]+)(["'`”»])$/, "$2")
 		.trim();
-	if (!suggestion || suggestion.length >= MAX_SUGGESTION_CHARS || /[\r\n]/.test(suggestion)) return undefined;
+	// A text with no letter or digit, such as "[]" or "…", is markup, not a prompt.
+	if (!/[\p{L}\p{N}]/u.test(suggestion)) return undefined;
+	if (suggestion.length >= MAX_SUGGESTION_CHARS || /[\r\n]/.test(suggestion)) return undefined;
 	return suggestion;
 }
 

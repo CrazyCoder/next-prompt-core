@@ -25,8 +25,8 @@ if (prompt) {
 ## Design
 
 The model decides what to suggest, from the rules in the prompt. The code checks
-form only: the reply is JSON, and a suggestion is a non-empty string that fits
-one row. It holds no word lists, so it behaves the same in every language. A bad
+form only: the reply is JSON, and a suggestion is a string with a letter or
+digit that fits one row. It holds no word lists, so it behaves the same in every language. A bad
 suggestion costs little: it is a button nobody has to press. Fix one in the prompt
 and add an eval case.
 

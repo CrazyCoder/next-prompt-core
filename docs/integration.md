@@ -38,8 +38,8 @@ Claude Code host passes `{ userText: typedText }`, which removes the blocks
 Claude Code injects and shows a slash command as typed.
 
 A host that makes one model call for several things embeds `SUGGESTION_RULES`
-and `SUGGESTION_STYLE` in its own prompt, parses its own reply, and passes the
-values to `filterSuggestions`.
+and `SUGGESTION_STYLE` in its own prompt, asks for `OPEN_FIELD` right before the
+suggestions, parses its own reply, and passes the values to `filterSuggestions`.
 
 A custom prompt must still ask for JSON, either `{"suggestions": [...]}` or
 `{"suggestion": "..."}`. Other fields are ignored: the built-in prompt asks for

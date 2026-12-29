@@ -70,9 +70,15 @@ NEVER SUGGEST:
 
 export const SUGGESTION_STYLE = `Format: 2-12 words each, match the user's style and language.`;
 
+/**
+ * The field that comes before the suggestions in the reply. Naming what is open
+ * first keeps the suggestions on it, so a host with a prompt of its own asks for it too.
+ */
+export const OPEN_FIELD = `"open": what waits for the user to answer, decide or ask for now, by the rules under WHAT THEY REPLY TO, in a few words; "nothing" when nothing does. The suggestions are replies to that and nothing else, so "nothing" means no suggestions.`;
+
 export const SYSTEM_PROMPT = `[SUGGESTION MODE: Suggest what the user might naturally type next into the coding assistant.]
 
-FIRST: Write in "open" what waits for the user now, in a few words: what the assistant asked, offered or left to them since their own last message, or a step they asked for that is not done. Write "nothing" when neither is there. Then suggest replies to that, and nothing else; "nothing" means no suggestions.
+FIRST: Write ${OPEN_FIELD}
 
 ${SUGGESTION_RULES}
 
@@ -164,8 +170,7 @@ export function buildSuggestionPrompt(
 		else conversation.push({ role, text });
 	}
 
-	const typedIndex = conversation.findIndex((entry) => entry.role === "User");
-	const firstIndex = typedIndex >= 0 ? typedIndex : conversation.findIndex((entry) => entry.role === "Automated");
+	const firstIndex = conversation.findIndex((entry) => entry.role !== "Assistant");
 	const first = conversation[firstIndex];
 	if (!first || conversation.at(-1)?.role !== "Assistant") return undefined;
 

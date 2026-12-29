@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  OPEN_FIELD,
   SUGGESTION_RULES,
   SUGGESTION_STYLE,
   SYSTEM_PROMPT,
@@ -56,7 +57,7 @@ test('marks a message the user did not write', () => {
   const automated = (text: string): Message => ({ role: 'user', text, isAutomated: true })
   assert.equal(
     buildSuggestionPrompt([automated('worker started'), assistant('Noted.'), user('fix the bug'), assistant('Fixed.'), automated('tests passed'), assistant('All green.')], 10_000),
-    'Original user request:\nfix the bug\n\nRecent conversation:\nAssistant: Fixed.\n\nAutomated: tests passed\n\nAssistant: All green.',
+    'Original request (automated):\nworker started\n\nRecent conversation:\nAssistant: Noted.\n\nUser: fix the bug\n\nAssistant: Fixed.\n\nAutomated: tests passed\n\nAssistant: All green.',
   )
 })
 
@@ -64,6 +65,16 @@ test('a session only automation wrote to still has a request', () => {
   assert.equal(
     buildSuggestionPrompt([{ role: 'user', text: 'nightly check', isAutomated: true }, assistant('Disk is full. Clean it?')], 10_000),
     'Original request (automated):\nnightly check\n\nRecent conversation:\nAssistant: Disk is full. Clean it?',
+  )
+})
+
+test('keeps an exchange before the first message the user typed', () => {
+  assert.equal(
+    buildSuggestionPrompt(
+      [{ role: 'user', text: 'disk check done', isAutomated: true }, assistant('Disk is full. Delete the old backups?'), user('show me the list first'), assistant('a, b, c')],
+      10_000,
+    ),
+    'Original request (automated):\ndisk check done\n\nRecent conversation:\nAssistant: Disk is full. Delete the old backups?\n\nUser: show me the list first\n\nAssistant: a, b, c',
   )
 })
 
@@ -200,14 +211,13 @@ test('filters values a host already parsed', () => {
 test('a host can build its own prompt from the rules', () => {
   assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_RULES))
   assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_STYLE))
-  // A host that embeds the rules has a reply format of its own.
-  assert.doesNotMatch(SUGGESTION_RULES, /"open"/)
+  assert.ok(SYSTEM_PROMPT.includes(OPEN_FIELD))
   assert.match(SUGGESTION_RULES, /^Your job/)
   assert.match(SUGGESTION_RULES, /Multiple sentences in one suggestion$/)
 })
 
 test('the prompt text changes only on purpose', () => {
-  assert.equal(fingerprint(SYSTEM_PROMPT), 'fe899912')
+  assert.equal(fingerprint(SYSTEM_PROMPT), '44ba4ee9')
 })
 
 test('the prompt asks for JSON and has no rule about pushing', () => {

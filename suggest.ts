@@ -22,12 +22,18 @@ export const SUGGESTION_RULES = `Your job is to predict what THEY would type - n
 
 THE TEST: Would they think "I was just about to type that"?
 
+WHAT THEY REPLY TO: they have just read the assistant's last message and are about to answer it. Everything earlier is background, for understanding that message and the user's wording and preferences.
+- A question or offer the assistant made earlier is closed once the user's next message did not take it up, be it a new task or a question on another point: they saw it and moved on. It opens again only when a later assistant message raises it.
+- A step the user asked for stays open until it is done. So does a decision they asked to see more of before making it: after "show me the text first", the approval is still theirs to give.
+- A message marked "Automated" came from the app or another agent, not from the user, so it closes nothing. What the assistant asked since the user's own last message still waits for them.
+
 EXAMPLES:
 User asked "fix the bug and run tests", bug is fixed, tests not run → "run the tests"
 The assistant asks approval for a step → "yes, delete them"
 The assistant recommends one option, or the user stated a preference → the option they would pick
 The assistant offers choices ("fix 1 or fix 2?") → the choices, likeliest first
 The original request has a step left, such as "then commit" → that step: "commit this"
+The assistant offered a cleanup, the user asked how something works instead, and got the answer → not the cleanup
 After error or misunderstanding → [] (let them assess/correct)
 
 Be specific: "run the tests" beats "continue".
@@ -66,13 +72,13 @@ export const SUGGESTION_STYLE = `Format: 2-12 words each, match the user's style
 
 export const SYSTEM_PROMPT = `[SUGGESTION MODE: Suggest what the user might naturally type next into the coding assistant.]
 
-FIRST: Look at the user's recent messages and original request.
+FIRST: Write in "open" what waits for the user now, in a few words: what the assistant asked, offered or left to them since their own last message, or a step they asked for that is not done. Write "nothing" when neither is there. Then suggest replies to that, and nothing else; "nothing" means no suggestions.
 
 ${SUGGESTION_RULES}
 
 ${SUGGESTION_STYLE}
 
-Reply with ONLY JSON: {"suggestions": ["<text>", ...]}, or {"suggestions": []} when nothing the user would type next is grounded in what they said.`;
+Reply with ONLY JSON: {"open": "<text>", "suggestions": ["<text>", ...]}, with "suggestions": [] when nothing the user would type next is grounded in what they said.`;
 
 type Row = Record<string, unknown>;
 
@@ -83,7 +89,12 @@ function asRow(value: unknown): Row | undefined {
 }
 
 /** One transcript message: the host drops tool calls and their results. */
-export type Message = { role: "user" | "assistant"; text: string };
+export type Message = {
+	role: "user" | "assistant";
+	text: string;
+	/** A user message the user did not write: the app or another agent sent it. */
+	isAutomated?: boolean;
+};
 
 /** `userText` gives the text the user typed; a message that gives "" counts as none. */
 export type TextOptions = { userText?: (text: string) => string };
@@ -103,9 +114,14 @@ export function typedText(text: string): string {
 	return text.replace(INJECTED_BLOCKS, "").trim();
 }
 
+/** Whether a user message is Claude Code's report on a background task. */
+export function isNotification(text: string): boolean {
+	return text.replace(INJECTED_BLOCKS, "").trimStart().startsWith("<task-notification>");
+}
+
 /**
- * The last assistant turn's text: every assistant message since the last
- * prompt the user typed, joined across the tool calls between them.
+ * The last assistant turn's text: every assistant message since the prompt
+ * that started the turn, joined across the tool calls between them.
  */
 export function lastAnswer(messages: readonly Message[], { userText = trimmed }: TextOptions = {}): string {
 	const parts: string[] = [];
@@ -137,24 +153,25 @@ export function buildSuggestionPrompt(
 	maxContextChars: number,
 	{ userText = trimmed }: TextOptions = {},
 ): string | undefined {
-	const conversation: Array<{ role: "User" | "Assistant"; text: string }> = [];
+	const conversation: Array<{ role: "User" | "Assistant" | "Automated"; text: string }> = [];
 	for (const message of messages) {
 		const text = message.role === "user" ? userText(message.text) : message.text.trim();
 		if (!text) continue;
-		const role = message.role === "user" ? "User" : "Assistant";
+		const role = message.role === "assistant" ? "Assistant" : message.isAutomated ? "Automated" : "User";
 		// One turn's assistant text arrives as several messages around its tool calls.
 		const last = conversation.at(-1);
 		if (role === "Assistant" && last?.role === role) last.text = `${last.text}\n\n${text}`;
 		else conversation.push({ role, text });
 	}
 
-	const firstUserIndex = conversation.findIndex((entry) => entry.role === "User");
-	const firstUser = conversation[firstUserIndex];
-	if (!firstUser || conversation.at(-1)?.role !== "Assistant") return undefined;
+	const typedIndex = conversation.findIndex((entry) => entry.role === "User");
+	const firstIndex = typedIndex >= 0 ? typedIndex : conversation.findIndex((entry) => entry.role === "Automated");
+	const first = conversation[firstIndex];
+	if (!first || conversation.at(-1)?.role !== "Assistant") return undefined;
 
 	const recent: string[] = [];
 	let length = 0;
-	for (let index = conversation.length - 1; index > firstUserIndex; index -= 1) {
+	for (let index = conversation.length - 1; index > firstIndex; index -= 1) {
 		const entry = conversation[index];
 		if (!entry) continue;
 		const limit = entry.role === "Assistant" ? MAX_ASSISTANT_TURN_CHARS : MAX_USER_TURN_CHARS;
@@ -165,7 +182,8 @@ export function buildSuggestionPrompt(
 	}
 	recent.reverse();
 
-	return `Original user request:\n${truncateMiddle(firstUser.text, MAX_ORIGINAL_REQUEST_CHARS)}\n\nRecent conversation:\n${recent.join("\n\n")}`;
+	const heading = first.role === "User" ? "Original user request" : "Original request (automated)";
+	return `${heading}:\n${truncateMiddle(first.text, MAX_ORIGINAL_REQUEST_CHARS)}\n\nRecent conversation:\n${recent.join("\n\n")}`;
 }
 
 /**

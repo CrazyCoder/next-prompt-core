@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { SUGGESTION_DEFAULTS } from "../suggest.ts";
+import type { Message } from "../suggest.ts";
 
 interface Request {
 	model: string;
@@ -72,7 +73,7 @@ interface Case {
 
 interface SuggestModule {
 	SYSTEM_PROMPT: string;
-	buildSuggestionPrompt(messages: ReadonlyArray<ReturnType<typeof messages>[number]>, maxContextChars: number): string | undefined;
+	buildSuggestionPrompt(messages: readonly Message[], maxContextChars: number): string | undefined;
 	normalizeSuggestions(output: string): string[];
 	isEmptyReply(output: string): boolean;
 	isEcho(later: string, earlier: string): boolean;
@@ -122,10 +123,8 @@ if (options.baseline) {
 }
 prompts.push({ name: "current", module: (await import(pathToFileURL(join(root, "suggest.ts")).href)) as SuggestModule });
 
-function messages(conversation: Case["conversation"]) {
-	return conversation.map(([role, text]) =>
-		role === "automated" ? { role: "user" as const, text, isAutomated: true } : { role, text },
-	);
+function messages(conversation: Case["conversation"]): Message[] {
+	return conversation.map(([role, text]) => (role === "automated" ? { role: "user", text, isAutomated: true } : { role, text }));
 }
 
 /** The suggestions of a JSON reply as the model wrote them, before any filter. */

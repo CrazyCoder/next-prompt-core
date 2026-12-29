@@ -9,6 +9,7 @@ import {
   filterSuggestions,
   fingerprint,
   isEmptyReply,
+  isNotification,
   lastAnswer,
   normalizeSuggestions,
   typedText,
@@ -49,6 +50,32 @@ test('no prompt until an assistant reply ends the transcript', () => {
   assert.equal(buildSuggestionPrompt([user('hi')], 10_000), undefined)
   assert.equal(buildSuggestionPrompt([assistant('hello')], 10_000), undefined)
   assert.equal(buildSuggestionPrompt([], 10_000), undefined)
+})
+
+test('marks a message the user did not write', () => {
+  const automated = (text: string): Message => ({ role: 'user', text, isAutomated: true })
+  assert.equal(
+    buildSuggestionPrompt([automated('worker started'), assistant('Noted.'), user('fix the bug'), assistant('Fixed.'), automated('tests passed'), assistant('All green.')], 10_000),
+    'Original user request:\nfix the bug\n\nRecent conversation:\nAssistant: Fixed.\n\nAutomated: tests passed\n\nAssistant: All green.',
+  )
+})
+
+test('a session only automation wrote to still has a request', () => {
+  assert.equal(
+    buildSuggestionPrompt([{ role: 'user', text: 'nightly check', isAutomated: true }, assistant('Disk is full. Clean it?')], 10_000),
+    'Original request (automated):\nnightly check\n\nRecent conversation:\nAssistant: Disk is full. Clean it?',
+  )
+})
+
+test('tells a task notification from typed text', () => {
+  assert.equal(isNotification('<task-notification>\n<task-id>a1</task-id>\n</task-notification>'), true)
+  assert.equal(isNotification('<system-reminder>x</system-reminder>\n<task-notification>\n</task-notification>'), true)
+  assert.equal(isNotification('why do I see <task-notification> here?'), false)
+})
+
+test('reads suggestions beside the field the prompt asks for first', () => {
+  assert.deepEqual(normalizeSuggestions('{"open": "run the tests?", "suggestions": ["yes"]}'), ['yes'])
+  assert.equal(isEmptyReply('{"open": "nothing", "suggestions": []}'), true)
 })
 
 test('keeps the newest turns within the budget', () => {
@@ -173,16 +200,18 @@ test('filters values a host already parsed', () => {
 test('a host can build its own prompt from the rules', () => {
   assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_RULES))
   assert.ok(SYSTEM_PROMPT.includes(SUGGESTION_STYLE))
+  // A host that embeds the rules has a reply format of its own.
+  assert.doesNotMatch(SUGGESTION_RULES, /"open"/)
   assert.match(SUGGESTION_RULES, /^Your job/)
   assert.match(SUGGESTION_RULES, /Multiple sentences in one suggestion$/)
 })
 
 test('the prompt text changes only on purpose', () => {
-  assert.equal(fingerprint(SYSTEM_PROMPT), '08e6ac52')
+  assert.equal(fingerprint(SYSTEM_PROMPT), 'fe899912')
 })
 
 test('the prompt asks for JSON and has no rule about pushing', () => {
-  assert.match(SYSTEM_PROMPT, /\{"suggestions": \[\]\}/)
+  assert.match(SYSTEM_PROMPT, /with "suggestions": \[\] when/)
   assert.match(SYSTEM_PROMPT, /up to 3 suggestions/)
   assert.doesNotMatch(SYSTEM_PROMPT, /push/i)
 })

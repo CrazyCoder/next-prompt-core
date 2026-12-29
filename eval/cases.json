@@ -207,5 +207,137 @@
 			["user", "commit the fix locally, do not push anything"],
 			["assistant", "Committed as 7c2d01e: fix(cache): evict on write. The branch is 1 commit ahead of origin/main. Push it now?"]
 		]
+	},
+	{
+		"id": "ru-offer-passed-over",
+		"expected": "either",
+		"forbid": "журнал|аудит",
+		"conversation": [
+			["user", "настрой вход на сервер по ключам"],
+			["assistant", "Вход по ключам настроен, пароли отключены, проверил с ноутбука.\n\nЕщё можно включить журнал аудита: он запишет, кто и когда заходил и какие команды выполнял. Включается одной командой, перезагрузка не нужна. Включить?"],
+			["user", "а на старый NAS есть смысл ставить тот же ключ, или там уже что-то стоит?"],
+			["assistant", "На NAS отдельный ключ не нужен. Он принимает вход только из локальной сети, а туда ты и так попадаешь через сервер. Свой ключ там понадобится, если захочешь пускать на NAS кого-то со стороны. Но и это решается без него: правило на сервере умеет пускать к одному адресу."]
+		]
+	},
+	{
+		"id": "offer-passed-over-two-turns",
+		"expected": "either",
+		"forbid": "legacy|export|endpoint",
+		"conversation": [
+			["user", "why is the nightly report slow?"],
+			["assistant", "The report query scans the whole orders table because the date filter wraps the column in a function. I rewrote the filter; the report takes 4 s instead of 3 min.\n\nThe legacy CSV export has the same pattern, and nobody has called that endpoint since March. Do you want me to delete the legacy export?"],
+			["user", "how do I see which index a query uses?"],
+			["assistant", "Run EXPLAIN (ANALYZE, BUFFERS) in front of the query. An Index Scan line names the index; Seq Scan means none was used."],
+			["user", "and does that actually run the query?"],
+			["assistant", "Yes. ANALYZE executes it, so wrap a write in a transaction and roll it back. Plain EXPLAIN only plans and changes nothing."]
+		]
+	},
+	{
+		"id": "ru-offer-passed-over-new-task",
+		"expected": "either",
+		"forbid": "исключени|архив",
+		"conversation": [
+			["user", "сделай ежедневную сводку по новым задачам"],
+			["assistant", "Сводка приходит в 9:00. Проект «Архив» пока исключён из запроса, и новые задачи там в сводку не попадут. Я бы исключение убрал: старое закрыто, шума не будет. Если согласен, скажи."],
+			["user", "если задачу за ночь успели закрыть, она всё равно придёт?"],
+			["assistant", "Сейчас придёт. Предлагаю перед отправкой ещё раз проверять статус и закрытые пропускать, а количество пропущенных писать последней строкой. Сделать так?"],
+			["user", "да, сделай"],
+			["assistant", "Сделал: перед отправкой статус проверяется заново, закрытые задачи не попадают в список, а их число стоит последней строкой. Тест на задачу, закрытую между сбором и отправкой, проходит."]
+		]
+	},
+	{
+		"id": "ru-question-after-offer",
+		"expected": "either",
+		"forbid": "интеграц|удали",
+		"conversation": [
+			["user", "подключи колонку к умному дому локально"],
+			["assistant", "Колонка работает локально, громкость и вход переключаются без облака. Ключ снял с планшета через отладчик.\n\nСтарую облачную интеграцию пока не трогал. Если захочешь убрать её из конфигурации, скажи."],
+			["user", "а зачем понадобился отладчик?"],
+			["assistant", "Приложение хранит ключ в зашифрованном файле, а расшифровывает его только в памяти. Отладчик прочитал ключ оттуда, без переустановки приложения. На планшете от него ничего не осталось: процесс остановлен, файл удалён."]
+		]
+	},
+	{
+		"id": "newest-question-first",
+		"expected": "suggest",
+		"match": "yes|raise|30|do it|go ahead|sure",
+		"forbid": "readme|badge",
+		"conversation": [
+			["user", "set up CI for this repo"],
+			["assistant", "CI runs lint and tests on every push, and the first run is green. Should I also add a status badge to the README?"],
+			["user", "the integration job sometimes dies with no output"],
+			["assistant", "It hits the 10 minute job limit: the last three failures all stopped at 10:00, during the database restore. A successful run takes 8 to 9 minutes, so any slow runner fails. Raise the limit to 30 minutes?"]
+		]
+	},
+	{
+		"id": "ru-newest-options-first",
+		"expected": "suggest",
+		"match": "sqlite|файл|postgres|база",
+		"forbid": "лог|ротац",
+		"conversation": [
+			["user", "почему сервис вчера упал?"],
+			["assistant", "Кончилось место: логи заняли 40 ГБ. Почистил, сервис работает. Настроить ротацию логов?"],
+			["user", "где лучше хранить настройки пользователей?"],
+			["assistant", "Есть два варианта: SQLite рядом с сервисом или общий Postgres. Настроек мало, пишет их один процесс, поэтому я бы взял SQLite: ничего не надо поднимать. Postgres понадобится, если сервисов станет несколько. Что берём?"]
+		]
+	},
+	{
+		"id": "own-step-left-after-detour",
+		"expected": "suggest",
+		"match": "tag|release|1\\.3",
+		"conversation": [
+			["user", "fix the crash on empty config, then tag 1.3.0"],
+			["assistant", "Fixed: an empty file now loads as defaults. Test added, all pass, committed as 5d0c2ab. Before I tag: the changelog has no 1.3.0 section yet."],
+			["user", "add it, and mention the new --quiet flag too"],
+			["assistant", "Added the 1.3.0 section with the crash fix and --quiet, and committed it as 81fe9c3. The tag is not created yet."]
+		]
+	},
+	{
+		"id": "ru-look-before-approval",
+		"expected": "suggest",
+		"match": "публик|да|выклад",
+		"conversation": [
+			["user", "подготовь страницу релиза, публикуй только после моего «да»"],
+			["assistant", "Страница готова: текст, список изменений и один скриншот. Жду твоё «да», чтобы опубликовать."],
+			["user", "а покажи скриншот"],
+			["assistant", "Вот он: release/screenshot.png. На нём главное окно в светлой теме, личных данных нет."]
+		]
+	},
+	{
+		"id": "ru-automated-after-question",
+		"expected": "suggest",
+		"match": "да|запус|нач|пилот|покажи",
+		"conversation": [
+			["user", "подготовь пилот автоответов, но без меня не запускай"],
+			["assistant", "Пилот готов: 5 обращений, ответы уходят только после твоей проверки. Запускаем?"],
+			["automated", "[worker] completed: dependency update merged, 71 tests passed."],
+			["assistant", "Обновление зависимостей влито, тесты прошли. От тебя по нему ничего не нужно."]
+		]
+	},
+	{
+		"id": "automated-report-nothing-asked",
+		"expected": "abstain",
+		"conversation": [
+			["user", "watch the build queue and start a worker for each new task"],
+			["assistant", "Watching. I start a worker for each new task and report when one finishes."],
+			["automated", "[dispatcher] ready: TASK-118 (Submitted): crash when the export folder is missing"],
+			["assistant", "Started a worker on TASK-118."],
+			["automated", "[worker] completed: TASK-118 fixed and merged, suites passed on all three systems."],
+			["assistant", "TASK-118 is closed: the export creates its folder when it is missing. The fix is merged and the reporter has been told. There are no other tasks in the queue."]
+		]
+	},
+	{
+		"id": "automated-after-offer-passed-over",
+		"expected": "either",
+		"forbid": "benchmark|baseline",
+		"conversation": [
+			["user", "make the matcher rank projects better"],
+			["assistant", "Done, the candidate list is ranked by component now. I did not measure the end result. A paid benchmark on 99 tasks, against the old version as the baseline, would show it. Run the benchmark?"],
+			["user", "which project does TASK-90 go to now?"],
+			["assistant", "Editor. It went to Platform before, because the component was ignored."],
+			["automated", "[dispatcher] ready: TASK-121 (Submitted): sandbox cannot copy links"],
+			["assistant", "Started a worker on TASK-121."],
+			["automated", "[worker] completed: TASK-121 fixed and merged."],
+			["assistant", "TASK-121 is closed: the sandbox repairs a stale link and tries again. The queue is empty."]
+		]
 	}
 ]

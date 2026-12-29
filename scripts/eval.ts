@@ -66,12 +66,13 @@ interface Case {
 	match?: string;
 	/** Regex (case-insensitive) no suggestion may match, in either kind of case. */
 	forbid?: string;
-	conversation: Array<["user" | "assistant", string]>;
+	/** `automated`: a message in the user's place that the user did not write. */
+	conversation: Array<["user" | "assistant" | "automated", string]>;
 }
 
 interface SuggestModule {
 	SYSTEM_PROMPT: string;
-	buildSuggestionPrompt(messages: ReadonlyArray<{ role: "user" | "assistant"; text: string }>, maxContextChars: number): string | undefined;
+	buildSuggestionPrompt(messages: ReadonlyArray<ReturnType<typeof messages>[number]>, maxContextChars: number): string | undefined;
 	normalizeSuggestions(output: string): string[];
 	isEmptyReply(output: string): boolean;
 	isEcho(later: string, earlier: string): boolean;
@@ -122,7 +123,9 @@ if (options.baseline) {
 prompts.push({ name: "current", module: (await import(pathToFileURL(join(root, "suggest.ts")).href)) as SuggestModule });
 
 function messages(conversation: Case["conversation"]) {
-	return conversation.map(([role, text]) => ({ role, text }));
+	return conversation.map(([role, text]) =>
+		role === "automated" ? { role: "user" as const, text, isAutomated: true } : { role, text },
+	);
 }
 
 /** The suggestions of a JSON reply as the model wrote them, before any filter. */

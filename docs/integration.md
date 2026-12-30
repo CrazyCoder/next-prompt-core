@@ -37,6 +37,10 @@ messages hold text the user did not type. By default they are only trimmed. A
 Claude Code host passes `{ userText: typedText }`, which removes the blocks
 Claude Code injects and shows a slash command as typed.
 
+Pass `{ isPartial: true }` to `buildSuggestionPrompt` when the messages do not
+reach back to the start of the session. Otherwise the oldest one is presented as
+the original request, and the model suggests steps of a task finished long ago.
+
 A host that makes one model call for several things embeds `SUGGESTION_RULES`
 and `SUGGESTION_STYLE` in its own prompt, asks for `OPEN_FIELD` right before the
 suggestions, parses its own reply, and passes the values to `filterSuggestions`.

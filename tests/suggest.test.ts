@@ -231,3 +231,17 @@ test('fingerprints differ with any part', () => {
   assert.notEqual(fingerprint('a', 'b'), fingerprint('a', 'c'))
   assert.notEqual(fingerprint('ab', ''), fingerprint('a', 'b'))
 })
+
+test("a partial transcript has no original request, and its oldest message is an ordinary one", () => {
+	const messages: Message[] = [
+		{ role: "user", text: "[bb system] review: merge after fixes", isAutomated: true },
+		{ role: "assistant", text: "Fixed and merged." },
+		{ role: "user", text: "check the timers" },
+		{ role: "assistant", text: "The timers match." },
+	];
+	assert.equal(
+		buildSuggestionPrompt(messages, 10_000, { isPartial: true }),
+		"Recent conversation:\nAutomated: [bb system] review: merge after fixes\n\nAssistant: Fixed and merged.\n\nUser: check the timers\n\nAssistant: The timers match.",
+	);
+	assert.match(buildSuggestionPrompt(messages, 10_000) ?? "", /^Original request \(automated\):\n\[bb system\] review/);
+});

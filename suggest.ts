@@ -149,15 +149,23 @@ function truncateMiddle(value: string, maxLength: number): string {
 	return `${value.slice(0, half)}\n[...]\n${value.slice(-half)}`;
 }
 
+export type PromptOptions = TextOptions & {
+	/**
+	 * `messages` leave out the session's beginning, so the oldest one is not the
+	 * original request: headed as one, a task long done reads as the user's goal.
+	 */
+	isPartial?: boolean;
+};
+
 /**
- * Build the model input from the session's transcript: the first request and
- * the newest turns that fit maxContextChars. Returns undefined when there is
- * no completed exchange.
+ * Build the model input from the session's transcript: the first request,
+ * unless the transcript is partial, and the newest turns that fit
+ * maxContextChars. Returns undefined when there is no completed exchange.
  */
 export function buildSuggestionPrompt(
 	messages: readonly Message[],
 	maxContextChars: number,
-	{ userText = trimmed }: TextOptions = {},
+	{ userText = trimmed, isPartial = false }: PromptOptions = {},
 ): string | undefined {
 	const conversation: Array<{ role: "User" | "Assistant" | "Automated"; text: string }> = [];
 	for (const message of messages) {
@@ -176,7 +184,8 @@ export function buildSuggestionPrompt(
 
 	const recent: string[] = [];
 	let length = 0;
-	for (let index = conversation.length - 1; index > firstIndex; index -= 1) {
+	const oldestIndex = isPartial ? 0 : firstIndex + 1;
+	for (let index = conversation.length - 1; index >= oldestIndex; index -= 1) {
 		const entry = conversation[index];
 		if (!entry) continue;
 		const limit = entry.role === "Assistant" ? MAX_ASSISTANT_TURN_CHARS : MAX_USER_TURN_CHARS;
@@ -187,8 +196,10 @@ export function buildSuggestionPrompt(
 	}
 	recent.reverse();
 
+	const conversationPart = `Recent conversation:\n${recent.join("\n\n")}`;
+	if (isPartial) return conversationPart;
 	const heading = first.role === "User" ? "Original user request" : "Original request (automated)";
-	return `${heading}:\n${truncateMiddle(first.text, MAX_ORIGINAL_REQUEST_CHARS)}\n\nRecent conversation:\n${recent.join("\n\n")}`;
+	return `${heading}:\n${truncateMiddle(first.text, MAX_ORIGINAL_REQUEST_CHARS)}\n\n${conversationPart}`;
 }
 
 /**
